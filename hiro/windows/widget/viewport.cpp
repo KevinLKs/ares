@@ -51,11 +51,22 @@ auto pViewport::windowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) ->
   }
 
   if(msg == WM_PAINT) {
+    //an external renderer owns the contents: painting here would race with (and overwrite) its last frame.
+    //this is most visible with PrintWindow(), which requests a repaint and then captures the result.
+    //after a resize, the old contents are stale (and may not be replaced while paused), so clear them once.
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    bool resized = rc.right != paintedWidth || rc.bottom != paintedHeight;
+    paintedWidth = rc.right;
+    paintedHeight = rc.bottom;
+    if(self().presenting() && !resized) {
+      ValidateRect(hwnd, nullptr);
+      return true;
+    }
+
     PAINTSTRUCT ps;
     BeginPaint(hwnd, &ps);
     auto brush = CreateSolidBrush(RGB(0, 0, 0));
-    RECT rc{};
-    GetClientRect(hwnd, &rc);
     FillRect(ps.hdc, &rc, brush);
     DeleteObject(brush);
     EndPaint(hwnd, &ps);

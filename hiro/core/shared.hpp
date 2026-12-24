@@ -867,6 +867,8 @@ struct Viewport : sViewport {
   DeclareSharedWidget(Viewport)
 
   auto handle() const { return self().handle(); }
+  auto presenting() const { return self().presenting(); }
+  auto setPresenting(bool presenting = true) { return self().setPresenting(presenting), *this; }
 };
 #endif
 

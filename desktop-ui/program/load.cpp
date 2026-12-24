@@ -113,6 +113,7 @@ auto Program::load(string location) -> bool {
   runAheadUpdate();
   presentation.loadEmulator();
   presentation.showIcon(false);
+  presentation.viewport.setPresenting(ruby::video.driver() != "None");
   if(settings.video.adaptiveSizing && !ruby::video.fullScreen() && !presentation.fullScreen()) {
     presentation.resizeWindow();
   }
@@ -200,6 +201,7 @@ auto Program::unload() -> void {
   if(gameBrowserWindowConstructed) gameBrowserWindow.setVisible(false);
   message.text = "";
   configuration = "";
+  presentation.viewport.setPresenting(false);
   ruby::video.clear();
   ruby::audio.clear();
 }

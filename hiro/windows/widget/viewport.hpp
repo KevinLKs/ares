@@ -12,6 +12,9 @@ struct pViewport : pWidget {
   auto doMouseLeave() -> void override;
   auto doMouseMove(s32 x, s32 y) -> void override;
   auto windowProc(HWND, UINT, WPARAM, LPARAM) -> maybe<LRESULT> override;
+
+  s32 paintedWidth = 0;
+  s32 paintedHeight = 0;
 };
 
 }
