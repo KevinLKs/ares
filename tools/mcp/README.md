@@ -24,6 +24,8 @@ claude mcp add ares --env ARES_EXE=C:/path/to/ares.exe -- python C:/path/to/ares
 - `ares_play` always ends paused. Booting a game can vary by a frame between runs, so load a save state first when
   a result has to be exactly repeatable.
 - Only one client can be connected at a time.
+- `protect_saves=True` plays a temporary copy of the ROM and its saves, so that testing cannot change the originals.
+- `ares_log` shows what an N64 homebrew game prints with `debugf`, for an ares started by `ares_launch`.
 - While a client is connected, ares keeps running when its window loses focus.
 
 ## Security

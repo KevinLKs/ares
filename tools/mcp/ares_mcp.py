@@ -13,6 +13,7 @@ Env:   ARES_EXE           ares executable for ares_launch (must be a build with 
 from __future__ import annotations
 
 import os
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -30,6 +31,9 @@ except ImportError:  # mcp 1.x
 PORT = int(os.environ.get("ARES_CONTROL_PORT", "9124"))
 EXE = os.environ.get("ARES_EXE", "")
 MAX_FRAMES = 36000
+LOG = os.path.join(tempfile.gettempdir(), f"ares-control-{PORT}.log")
+COPIES = os.path.join(tempfile.gettempdir(), "ares-test-copies")
+SAVES = (".ram", ".eeprom", ".flash", ".pak", ".rtc")
 
 
 class AresError(Exception):
@@ -190,11 +194,13 @@ def ares_status() -> dict[str, str]:
 
 
 @server.tool()
-def ares_launch(rom: str = "", system: str = "", paused: bool = False, settings_file: str = "", mute: bool = False) -> dict[str, str]:
+def ares_launch(rom: str = "", system: str = "", paused: bool = False, settings_file: str = "", mute: bool = False,
+                protect_saves: bool = False) -> dict[str, str]:
     """Start ares with its control server on, optionally loading a ROM. Fails if ares is already reachable.
 
     paused: stop before the first frame, so that ares_play controls the game from power-on.
     settings_file: use this settings.bml in place of the normal one.
+    protect_saves: play a temporary copy, so that the user's save files cannot change (see ares_load).
     """
     try:
         ares.call("status")
@@ -213,11 +219,12 @@ def ares_launch(rom: str = "", system: str = "", paused: bool = False, settings_
         command += ["--setting", "Audio/Mute=true"]
     if settings_file:
         command += ["--settings-file", os.path.abspath(settings_file)]
-    process = subprocess.Popen(
-        command, cwd=os.path.dirname(os.path.abspath(EXE)),
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
-    )
+    with open(LOG, "wb") as log:
+        process = subprocess.Popen(
+            command, cwd=os.path.dirname(os.path.abspath(EXE)),
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+        )
     deadline = time.monotonic() + 20
     while True:
         try:
@@ -230,17 +237,42 @@ def ares_launch(rom: str = "", system: str = "", paused: bool = False, settings_
                 raise ToolError("ares started, but its control server did not answer: is this build too old?") from None
             time.sleep(0.2)
     if rom:
-        return ares_load(rom, system, paused)
+        return ares_load(rom, system, paused, protect_saves)
     return ares_status()
 
 
+def _protected_copy(rom: str) -> str:
+    """Copy a ROM and the save files next to it to a temporary folder, and return the copy's path."""
+    status = _call(ares.fields, "status")
+    if status.get("loaded") == "true":
+        _call(ares.call, "unload")  # writes the old game's saves, which must not happen after copying
+    folder = os.path.join(COPIES, os.path.basename(os.path.dirname(rom)))
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, os.path.basename(rom))
+    shutil.copy2(rom, target)
+    for extension in SAVES:
+        source, copy = (os.path.splitext(path)[0] + extension for path in (rom, target))
+        if os.path.isfile(source):
+            shutil.copy2(source, copy)
+        elif os.path.isfile(copy):
+            os.unlink(copy)
+    return target
+
+
 @server.tool()
-def ares_load(rom: str, system: str = "", paused: bool = False) -> dict[str, str]:
+def ares_load(rom: str, system: str = "", paused: bool = False, protect_saves: bool = False) -> dict[str, str]:
     """Load a ROM, replacing any loaded game. Load the same path again to pick up a rebuilt ROM.
 
     system: such as "Nintendo 64"; only needed when ares cannot tell. paused: stop before the first frame.
+    protect_saves: play a temporary copy of the ROM and its save files, made afresh by each load, so that nothing
+    done here can change the user's own saves or save states. Use it for testing.
     """
-    path = os.path.abspath(rom).replace("\\", "/")
+    path = os.path.abspath(rom)
+    if not os.path.isfile(path):
+        raise ToolError(f"ROM not found: {path}")
+    if protect_saves:
+        path = _protected_copy(path)
+    path = path.replace("\\", "/")
     return _call(ares.fields, "load", path, system, str(paused).lower(), timeout=30)
 
 
@@ -323,6 +355,23 @@ def ares_screenshot() -> Image:
     Shaders and window scaling are not included: they are applied afterwards, when drawing to the window.
     """
     return _screenshot()
+
+
+@server.tool()
+def ares_log(contains: str = "", lines: int = 60) -> str:
+    """Read the newest lines of what the game printed (N64 homebrew: debugf over ISViewer) and of ares' messages.
+
+    Only for an ares started by ares_launch, and starts empty with each launch. contains: only lines with this text.
+    """
+    try:
+        with open(LOG, "rb") as f:
+            text = f.read().decode("utf-8", "replace")
+        age = time.time() - os.path.getmtime(LOG)
+    except OSError:
+        raise ToolError("There is no log: start ares with ares_launch") from None
+    found = [line for line in text.splitlines() if contains in line]
+    shown = found[-max(1, lines):]
+    return "\n".join([f"{len(shown)} of {len(found)} matching lines; last written {age:.0f}s ago", *shown])
 
 
 @server.tool()

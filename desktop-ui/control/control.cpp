@@ -329,6 +329,7 @@ auto Control::screenshot(const string& id, const Fields& arguments) -> void {
 auto Control::frame() -> void {
   _frames++;
   if(!_connected) return;
+  fflush(stdout);  //what the game printed must be readable as soon as its frame is finished
   { std::lock_guard lock(_holdMutex);
     std::erase_if(_holds, [](auto& hold) { return hold.frames && --hold.frames == 0; });
   }
