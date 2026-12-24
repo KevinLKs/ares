@@ -9,6 +9,7 @@ add_executable(
   presentation/presentation.cpp
   settings/settings.cpp
   tools/tools.cpp
+  control/control.cpp
 )
 
 target_sources(desktop-ui PRIVATE cmake/sources.cmake cmake/os-macos.cmake cmake/os-linux.cmake cmake/os-windows.cmake)
@@ -30,6 +31,7 @@ set_source_files_properties(
   presentation/presentation.cpp
   settings/settings.cpp
   tools/tools.cpp
+  control/control.cpp
   PROPERTIES HEADER_FILE_ONLY FALSE
 )
 

@@ -22,6 +22,8 @@ target_sources(
     program/utility.cpp
 )
 
+target_sources(desktop-ui PRIVATE control/control.cpp control/control.hpp control/settings.cpp)
+
 target_sources(desktop-ui PRIVATE resource/resource.cpp resource/resource.hpp)
 
 target_sources(

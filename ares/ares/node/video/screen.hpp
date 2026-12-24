@@ -23,6 +23,7 @@ struct Screen : Video {
   auto overscan() const -> bool { return _overscan; }
   auto colors() const -> u32 { return _colors; }
   auto pixels(bool frame = 0) -> std::span<u32>;
+  auto framePending() const -> bool { return _frame; }  //true until the last frame has been passed to the platform
 
   auto saturation() const -> double { return _saturation; }
   auto gamma() const -> double { return _gamma; }

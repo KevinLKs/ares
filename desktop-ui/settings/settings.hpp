@@ -108,6 +108,8 @@ struct Settings : Markup::Node {
     u32  debugServerPort = 9123;
     bool debugServerEnabled = false; // if enabled, server starts with ares
     bool debugServerUseIPv4 = false; // forces IPv4 over IPv6
+    u32  controlServerPort = 9124;
+    bool controlServerEnabled = false; // lets local programs control ares
     bool homebrewMode = false;
     bool deterministicEntropy = false;
     bool forceInterpreter = false;
@@ -494,6 +496,10 @@ struct DeveloperSettings : VerticalLayout {
     CheckLabel enabled{&enabledLayout, Size{~0, 0}};
 
   Label connectInfo{this, Size{~0, 30}, 5};
+
+  HorizontalLayout controlLayout{this, Size{~0, 0}, 5};
+    CheckLabel controlEnabled{&controlLayout, Size{0, 0}, 5};
+    Label controlHint{&controlLayout, Size{~0, layoutVertSize}};
 
   Label debugOptionsLabel{this, Size{~0, 0}, 5};
   HorizontalLayout homebrewModeLayout{this, Size{~0, 0}, 5};

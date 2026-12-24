@@ -80,6 +80,8 @@ auto Program::status(string_view message) -> void {
 auto Program::video(ares::Node::Video::Screen node, const u32* data, u32 pitch, u32 width, u32 height) -> void {
   if(screens.empty()) return;
 
+  control.video(data, pitch, width, height);
+
   if(requestScreenshot) {
     requestScreenshot = false;
     captureScreenshot(data, pitch, width, height);
@@ -234,6 +236,8 @@ auto Program::audio(ares::Node::Audio::Stream node) -> void {
 }
 
 auto Program::input(ares::Node::Input::Input node) -> void {
+  if(control.input(node)) return;
+
   if(settings.input.defocus != "Allow") {
     if(!ruby::video.fullScreen() && !presentation.focused()) {
       //treat the input as not being active

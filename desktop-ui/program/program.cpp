@@ -16,6 +16,7 @@ auto Program::create() -> void {
   videoDriverUpdate();
   audioDriverUpdate();
   inputDriverUpdate();
+  control.refresh();
 
   if(kiosk) {
     if(startFullScreen) videoFullScreenToggle();
@@ -83,9 +84,7 @@ auto Program::emulatorRunLoop(uintptr_t) -> void {
       continue;
     }
 
-    bool defocused = settings.input.defocus == "Pause" && !ruby::video.fullScreen() && !presentation.focused();
-
-    if(!emulator || (paused && !program.requestFrameAdvance) || defocused) {
+    if(!emulator || (paused && !program.requestFrameAdvance && !control.stepping()) || defocused()) {
       ruby::audio.clear();
       nall::GDB::server.updateLoop();
       usleep(20 * 1000);
@@ -109,6 +108,8 @@ auto Program::emulatorRunLoop(uintptr_t) -> void {
       emulator->root->unserialize(state);
     }
 
+    control.frame();
+
     nall::GDB::server.updateLoop();
 
     if(settings.general.autoSaveMemory) {
@@ -127,7 +128,15 @@ auto Program::emulatorRunLoop(uintptr_t) -> void {
   }
 }
 
+/// Whether emulation should be suspended because the window does not have focus.
+auto Program::defocused() -> bool {
+  if(control.connected()) return false;
+  return settings.input.defocus == "Pause" && !ruby::video.fullScreen() && !presentation.focused();
+}
+
 auto Program::main() -> void {
+  control.poll();
+
   if(Application::modal()) {
     ruby::audio.clear();
     return;
@@ -179,6 +188,7 @@ auto Program::quit() -> void {
   _programConditionVariable.notify_all();
   worker.join();
   program._isRunning = false;
+  control.shutdown();
   unload();
   Application::processEvents();
   Application::quit();

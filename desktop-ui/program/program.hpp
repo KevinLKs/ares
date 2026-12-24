@@ -2,6 +2,8 @@ struct Program : ares::Platform {
   auto create() -> void;
   auto main() -> void;
   auto quit() -> void;
+  auto requestQuit() -> void { _quitRequested = true; }
+  auto defocused() -> bool;
 
   //platform.cpp
   auto attach(ares::Node::Object) -> void override;

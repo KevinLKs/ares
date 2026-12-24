@@ -43,6 +43,14 @@ auto DeveloperSettings::construct() -> void {
 
   infoRefresh();
 
+  controlLayout.setAlignment(0.5).setPadding(12_sx, 0);
+  controlEnabled.setText("Control Server").setChecked(settings.developer.controlServerEnabled).onToggle([&] {
+    settings.developer.controlServerEnabled = controlEnabled.checked();
+    control.refresh();
+  });
+  controlHint.setText({"Let programs on this computer control ares and change its settings (port ", settings.developer.controlServerPort, ")"})
+    .setFont(Font().setSize(7.0)).setForegroundColor(SystemColor::Sublabel);
+
   debugOptionsLabel.setText("Debug Options").setFont(Font().setBold());
 
   homebrewMode.setText("Homebrew Development Mode").setChecked(settings.developer.homebrewMode).onToggle([&] {

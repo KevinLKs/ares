@@ -28,6 +28,7 @@ namespace ruby {
 #include "presentation/presentation.hpp"
 #include "settings/settings.hpp"
 #include "tools/tools.hpp"
+#include "control/control.hpp"
 
 /// Wrapper for the synchronization primitives used to protect access to the emulator program state, with RAII semantics. A `Program::Guard` instance should be created whenever an operation is performed that modifies resources owned by the emulator/program thread.
 class Program::Guard {

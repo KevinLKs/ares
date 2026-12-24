@@ -43,7 +43,9 @@ auto Settings::load() -> void {
 
 auto Settings::save() -> void {
   process(false);
+  control.hideOverrides();
   auto content = BML::serialize(*this, " ");
+  control.showOverrides();
   if(!BML::unserialize(content, " ")) return;
   auto existing = string::read(filePath);
   if(existing && !BML::unserialize(existing, " ")) return;
@@ -151,6 +153,8 @@ auto Settings::process(bool load) -> void {
   bind(natural, "Developer/DebugServerPort", developer.debugServerPort);
   bind(boolean, "Developer/DebugServerEnabled", developer.debugServerEnabled);
   bind(boolean, "Developer/DebugServerUseIPv4", developer.debugServerUseIPv4);
+  bind(natural, "Developer/ControlServerPort", developer.controlServerPort);
+  bind(boolean, "Developer/ControlServerEnabled", developer.controlServerEnabled);
   bind(boolean, "Developer/HomebrewMode", developer.homebrewMode);
   bind(boolean, "Developer/DeterministicEntropy", developer.deterministicEntropy);
   bind(boolean, "Developer/ForceInterpreter", developer.forceInterpreter);
