@@ -137,7 +137,14 @@ NALL_HEADER_INLINE auto Socket::open(u32 port, bool useIPv4) -> bool {
       while(fdClient < 0) {
         // Change the client identity before publishing a newly accepted descriptor.
         ++clientGeneration;
-        fdClient = ::accept(fdServer, nullptr, nullptr);
+        s32 accepted = ::accept(fdServer, nullptr, nullptr);
+        if(accepted >= 0) {
+          // Nothing which was left over from the previous client may affect this one.
+          std::lock_guard guard{receiveBufferMutex};
+          receiveBuffer.resize(0);
+          wantKickClient = false;
+        }
+        fdClient = accepted;
         if(fdClient < 0) {
           if(errno != EAGAIN) {
             if(!stopServer)
@@ -251,9 +258,20 @@ NALL_HEADER_INLINE auto Socket::open(u32 port, bool useIPv4) -> bool {
       }
 
       // receive data from connected clients
-      s32 length = recv(fdClient, packet, TCP_BUFFER_SIZE, MSG_NOSIGNAL);
+      u64 generation = clientGeneration;
+      s32 source = fdClient;
+      if(source < 0) continue;
+      s32 length = recv(source, packet, TCP_BUFFER_SIZE, MSG_NOSIGNAL);
+      #if defined(PLATFORM_WINDOWS)
+      s32 receiveError = WSAGetLastError();
+      #else
+      s32 receiveError = errno;
+      #endif
+
+      std::lock_guard guard{receiveBufferMutex};
+      // The client may have been replaced while waiting: its data and errors do not belong to the new client.
+      if(clientGeneration != generation || fdClient != source) continue;
       if(length > 0) {
-        std::lock_guard guard{receiveBufferMutex};
         auto oldSize = receiveBuffer.size();
         receiveBuffer.resize(oldSize + length);
         memcpy(receiveBuffer.data() + oldSize, packet, length);
@@ -265,11 +283,11 @@ NALL_HEADER_INLINE auto Socket::open(u32 port, bool useIPv4) -> bool {
         disconnectClient();
       } else {
         #if defined(PLATFORM_WINDOWS)
-        if (WSAGetLastError() != WSAETIMEDOUT) {
+        if (receiveError != WSAETIMEDOUT) {
         #else
-        if (errno != EAGAIN) {
+        if (receiveError != EAGAIN) {
         #endif
-          printf("TCP server: error receiving data from client: %s\n", strerror(errno));
+          printf("TCP server: error receiving data from client: %s\n", strerror(receiveError));
           disconnectClient();
         }
       }
